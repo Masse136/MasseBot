@@ -21767,6 +21767,9 @@ class MB2RingManager {
       enabled:false,
       mode:"mana-hysteresis",
       ringName:"ring of healing",
+      healingRingAboveSoul:3,
+      pauseManaRingsAtLowSoul:false,
+      lowSoulPoints:3,
       equipManaPercent:70,
       unequipManaPercent:90,
       replaceOther:false,
@@ -21791,6 +21794,12 @@ class MB2RingManager {
     };
     this._timer=null;
     this._actionTimes=[];
+    this._ringIdentities=new Map();
+    this._stockInvalidatedAt=new Map();
+    this._stockNextCheck=new Map();
+    this._stockQuery=null;
+    this._lastManaRingCid=null;
+    this._holdManaRings=false;
     this._load();
     this._normalizeConfig();
     this.startLoop();
@@ -21804,7 +21813,9 @@ class MB2RingManager {
   }
 
   _normalizeConfig(){
-    this.config.equipManaPercent=Math.max(0,Math.min(99,Number(this.config.equipManaPercent)||70));
+    this.config.equipManaPercent=Math.max(0,Math.min(99,MB2KnownStat(this.config.equipManaPercent)??70));
+    this.config.healingRingAboveSoul=Math.max(0,Math.floor(MB2KnownStat(this.config.healingRingAboveSoul)??3));
+    this.config.lowSoulPoints=Math.max(0,Math.floor(MB2KnownStat(this.config.lowSoulPoints)??3));
     this.config.unequipManaPercent=Math.max(1,Math.min(100,Number(this.config.unequipManaPercent)||90));
     if(this.config.unequipManaPercent<=this.config.equipManaPercent){
       this.config.unequipManaPercent=Math.min(100,this.config.equipManaPercent+1);
@@ -21822,7 +21833,8 @@ class MB2RingManager {
 
   setConfig(p){
     const beforeEnabled=!!this.config.enabled;
-    this._ringIdentity=null;
+    this._ringIdentities.clear();
+    this._holdManaRings=false;
     Object.assign(this.config,p||{});
     this._normalizeConfig();
 
@@ -21864,25 +21876,21 @@ class MB2RingManager {
     this.bot.events.emit("ring:configChanged",this.snapshot());
   }
 
-  _candidateDefinitions(){
-    const exact=this.bot.items.findByName(this.config.ringName)||[];
-    const fuzzy=exact.length?[]:(this.bot.items.searchName(this.config.ringName)||[]);
-    return [...exact,...fuzzy];
-  }
-
-  _identity(){
+  _identity(name=this.config.ringName, exactOnly=false){
     const gc=this.bot.adapter.gc(),table=gc?.itemDefinitionsByCid;
     if(!table)return null;
-    const cached=this._ringIdentity,name=this.config.ringName;
+    const cacheKey=(exactOnly?"exact:":"configured:")+name;
+    const cached=this._ringIdentities.get(cacheKey);
     if(cached&&cached.table===table&&cached.gc===gc&&cached.name===name){
       const def=cached.value&&table[cached.value.cid],props=def?.properties;
       if(def&&def===cached.def&&props?.name===cached.label&&props?.transformDeEquipTo===cached.transform&&
          (cached.exact||Date.now()<cached.retryAt))return cached.value;
       if(!cached.value&&Date.now()<cached.retryAt)return null;
     }
-    const candidates=this._candidateDefinitions();
+    const exact=this.bot.items.findByName(name)||[];
+    const candidates=exactOnly||exact.length?exact.slice():(this.bot.items.searchName(name)||[]).slice();
     if(!candidates.length){
-      this._ringIdentity={gc,table,name,value:null,retryAt:Date.now()+1500};
+      this._ringIdentities.set(cacheKey,{gc,table,name,value:null,retryAt:Date.now()+1500});
       return null;
     }
 
@@ -21903,12 +21911,16 @@ class MB2RingManager {
     const value={
       cid:Number(chosen.cid),
       canonicalCid:this.bot.equipment.canonicalCid(Number(chosen.cid)),
-      name:String(props.name||this.config.ringName||"ring"),
+      name:String(props.name||name||"ring"),
       sid:Number(chosen.def&&chosen.def.id?chosen.def.id:this.bot.items.sidForCid(Number(chosen.cid)))||null,
       activeForm:!!props.transformDeEquipTo
     };
-    this._ringIdentity={gc,table,name,value,def:table[value.cid],label:props.name,transform:props.transformDeEquipTo,
-      exact:String(props.name||"").trim().toLowerCase()===String(name||"").trim().toLowerCase(),retryAt:Date.now()+1500};
+    if(exactOnly&&(value.activeForm||String(props.slotType||"").toLowerCase()!=="ring")){
+      this._ringIdentities.set(cacheKey,{gc,table,name,value:null,retryAt:Date.now()+1500});
+      return null;
+    }
+    this._ringIdentities.set(cacheKey,{gc,table,name,value,def:table[value.cid],label:props.name,transform:props.transformDeEquipTo,
+      exact:String(props.name||"").trim().toLowerCase()===String(name||"").trim().toLowerCase(),retryAt:Date.now()+1500});
     return value;
   }
 
@@ -21919,16 +21931,11 @@ class MB2RingManager {
     return !!(eq&&identity&&this.bot.equipment.matchesCid(eq,identity.cid));
   }
 
-  _pendingSatisfied(pending,same){
-    if(!pending)return false;
-    return pending.type==="equip"?same:!same;
-  }
-
-  _checkPending(now,same,eq){
+  _checkPending(now,eq){
     const pending=this.state.pending;
     if(!pending)return false;
-
-    if(this._pendingSatisfied(pending,same)){
+    const same=this._same(eq,pending);
+    if(pending.type==="equip"?same:!same){
       this.state.lastConfirmedAt=now;
       this.state.unconfirmedTimeouts=0;
       this.state.lastReason=pending.type+"-confirmed";
@@ -22010,6 +22017,101 @@ class MB2RingManager {
     return true;
   }
 
+  _dispatch(now,type,identity,mana,eq){
+    const equipment=this.bot.equipment;
+    const opts={owner:"ring-manager"};
+    const ok=type==="equip"
+      ? equipment.equipByCid(identity.cid,"ring",opts)
+      : equipment.toggleByCid(identity.cid,"ring",opts);
+    if(ok){
+      if(this.config.mode==="mana-rings"){
+        this._invalidateStock(identity.cid,now);
+        this._invalidateStock(this._lastManaRingCid,now);
+      }
+      if(!this._recordPacket(now,type,identity,mana,eq))return;
+    }
+    this.state.lastReason=type+(ok?"-sent":"-blocked");
+  }
+
+  _invalidateStock(cid,now){
+    if(cid==null)return;
+    this._stockInvalidatedAt.set(cid,now);
+    this._stockNextCheck.delete(cid);
+  }
+
+  _available(identity,eq,now){
+    if(!identity)return false;
+    if(this._same(eq,identity))return true;
+    const {cid}=identity,inventory=this.bot.inventory;
+    const reading=inventory.exactCountReading(cid,0,10000);
+    const fresh=reading&&reading.at>(this._stockInvalidatedAt.get(cid)??-Infinity);
+    if(fresh)return reading.count>0;
+    if(inventory.countOpenByCid(cid)>0)return true;
+    if(!this.bot.adapter.exactCountCapability().ready)return false;
+
+    // Ask at most once per ring per refresh window, including on timeouts.
+    // Do not interpret an unknown closed-backpack count as zero.
+    if(!this._stockQuery&&now>=(this._stockNextCheck.get(cid)??0)){
+      this._stockNextCheck.set(cid,now+10000);
+      const query=inventory.countExact(cid,0,{timeoutMs:2500});
+      this._stockQuery=query;
+      query.catch(error=>this.bot.diagnostics.warn("ring:count-unavailable",{cid,error:String(error.message||error)}))
+        .finally(()=>{if(this._stockQuery===query)this._stockQuery=null;});
+    }
+    return null;
+  }
+
+  _manaRingTick(now,player,eq){
+    const healing=this._identity("ring of healing",true),life=this._identity("life ring",true);
+    const current=[healing,life].find(identity=>this._same(eq,identity));
+    const cid=current?.cid??null;
+    if(this._lastManaRingCid!==cid){
+      this._invalidateStock(this._lastManaRingCid,now);
+      this._invalidateStock(cid,now);
+      this._lastManaRingCid=cid;
+    }
+
+    const mana=player?.manaPct,soul=player?.soul;
+    if(!Number.isFinite(soul)){
+      this.state.lastReason="soul-unavailable";
+      return;
+    }
+    if(this.config.pauseManaRingsAtLowSoul&&soul<=this.config.lowSoulPoints){
+      if(!Number.isFinite(mana)){
+        this.state.lastReason="mana-unavailable";
+        return;
+      }
+      if(mana>=this.config.unequipManaPercent)this._holdManaRings=true;
+      if(mana<=this.config.equipManaPercent)this._holdManaRings=false;
+    }else{
+      this._holdManaRings=false;
+    }
+    if(this._holdManaRings){
+      this.state.resolvedRing=null;
+      this.state.transformedMatch=false;
+      if(current)this._dispatch(now,"unequip",current,mana,eq);
+      else this.state.lastReason="mana-rings-paused-low-soul";
+      return;
+    }
+
+    const preferHealing=soul>this.config.healingRingAboveSoul;
+    const healingStock=preferHealing?this._available(healing,eq,now):false;
+    const lifeStock=healingStock===true?false:this._available(life,eq,now);
+    const desired=healingStock===true?healing:lifeStock===true?life:null;
+    this.state.resolvedRing=desired?{...desired}:null;
+    this.state.transformedMatch=!!(current&&Number(eq.id)!==current.cid);
+    if(desired&&this._same(eq,desired)){
+      this.state.lastReason=desired===healing?"using-ring-of-healing":"using-life-ring";
+    }else if(desired){
+      if(eq&&!current&&!this.config.replaceOther)this.state.lastReason="other-ring-equipped";
+      else this._dispatch(now,"equip",desired,mana,eq);
+    }else if(!preferHealing&&current===healing&&healing&&lifeStock===false){
+      this._dispatch(now,"unequip",healing,mana,eq);
+    }else{
+      this.state.lastReason=healingStock===null||lifeStock===null?"checking-ring-stock":"no-mana-ring-available";
+    }
+  }
+
   tick(){
     if(this.bot.depot?.state.active)return false;
     this.state.lastTickAt=Date.now();
@@ -22022,7 +22124,18 @@ class MB2RingManager {
       return;
     }
 
-    const now=Date.now();
+    const now=Date.now(),eq=this._equipped();
+    // Confirm the actual packet even if Soul Points or the selected mode changed.
+    if(this._checkPending(now,eq))return;
+    if(now-this.state.lastActionAt<this.config.actionCooldownMs){
+      this.state.lastReason="action-cooldown";
+      return;
+    }
+    const p=this.bot.adapter.playerSnapshot();
+    if(this.config.mode==="mana-rings"){
+      this._manaRingTick(now,p,eq);
+      return;
+    }
     const identity=this._identity();
     this.state.resolvedRing=identity?{...identity}:null;
     if(!identity||!Number.isFinite(identity.cid)){
@@ -22030,24 +22143,12 @@ class MB2RingManager {
       return;
     }
 
-    const eq=this._equipped();
     const same=this._same(eq,identity);
     this.state.transformedMatch=!!(
       same&&eq&&Number(eq.id)!==Number(identity.cid)
     );
     const occupied=!!eq&&!same;
 
-    // Confirmation gate is checked BEFORE cooldown / demand logic. While an
-    // action is pending, absolutely no second equipment packet can be sent.
-    if(this._checkPending(now,same,eq))return;
-    if(!this.config.enabled||this.state.faulted)return;
-
-    if(now-this.state.lastActionAt<this.config.actionCooldownMs){
-      this.state.lastReason="action-cooldown";
-      return;
-    }
-
-    const p=this.bot.adapter.playerSnapshot();
     const mana=p?.manaPct;
     let want=false,wantRemove=false;
 
@@ -22062,11 +22163,7 @@ class MB2RingManager {
     }
 
     if(wantRemove&&same){
-      const ok=this.bot.equipment.toggleByCid(identity.cid,"ring",{owner:"ring-manager"});
-      if(ok){
-        if(!this._recordPacket(now,"unequip",identity,mana,eq))return;
-      }
-      this.state.lastReason=ok?"unequip-sent":"unequip-blocked";
+      this._dispatch(now,"unequip",identity,mana,eq);
       return;
     }
 
@@ -22075,11 +22172,7 @@ class MB2RingManager {
         this.state.lastReason="other-ring-equipped";
         return;
       }
-      const ok=this.bot.equipment.equipByCid(identity.cid,"ring",{owner:"ring-manager"});
-      if(ok){
-        if(!this._recordPacket(now,"equip",identity,mana,eq))return;
-      }
-      this.state.lastReason=ok?"equip-sent":"equip-blocked";
+      this._dispatch(now,"equip",identity,mana,eq);
       return;
     }
 
@@ -22123,7 +22216,8 @@ class MB2RingManager {
         canonicalCid:this.bot.equipment.canonicalCid(eq),
         name:this._name(eq)
       }:null,
-      manaPct:p?p.manaPct:null
+      manaPct:p?.manaPct??null,
+      soul:p?.soul??null
     };
   }
 
@@ -27537,6 +27631,7 @@ class MB2CoreUI {
       return;
     }
     if(this.activeTab==="events"&&this._eventDirty)this._renderEventRows();
+    if(this.activeTab==="tools")this.bot.toolsUI?.refreshRingState();
     this._refreshOverview();
     const p=this.bot.adapter.playerSnapshot(),fp=this.shadow.querySelector('[data-role="footer-pos"]'),fe=this.shadow.querySelector('[data-role="footer-events"]');
     if(fp)fp.textContent=p&&p.position?this._fmtPos(p.position):"No player";
@@ -29212,32 +29307,65 @@ class MB2ToolsUI {
   }
   _box(title,path,on,html,note=""){return`<div class="tool-box ${on?"on":"off"}"><div class="tool-head"><input type="checkbox" data-toggle="${path}" ${on?"checked":""}><span>${title}</span></div><div class="tool-body">${html}${note?`<div class="note">${note}</div>`:""}</div></div>`;}
   _equipment(body){
-    const c=this.bot.ringManager.config,s=this.bot.ringManager.snapshot();
+    const c=this.bot.ringManager.config;
+    const manaRings=c.mode==="mana-rings";
     body.innerHTML=`<div class="tool-grid">${this._box("Ring Manager","ring",c.enabled,`
       <div class="tool-form">
-        <label>Mode</label><select data-ring="mode"><option value="mana-hysteresis">Mana hysteresis</option><option value="always">Always equip</option></select>
-        <label>Ring name</label><input data-ring="ringName" value="${this._e(c.ringName)}">
-        <label>Equip at mana %</label><input type="number" data-ring="equipManaPercent" value="${c.equipManaPercent}" min="0" max="100">
-        <label>Remove at mana %</label><input type="number" data-ring="unequipManaPercent" value="${c.unequipManaPercent}" min="0" max="100">
+        <label for="mb2-ring-mode">Mode</label><select id="mb2-ring-mode" data-ring="mode"><option value="mana-hysteresis">Mana hysteresis</option><option value="always">Always equip</option><option value="mana-rings">Manaringar med fallback</option></select>
+        ${manaRings?`
+          <label for="mb2-ring-soul">Ring of Healing över SP</label><input id="mb2-ring-soul" type="number" data-ring="healingRingAboveSoul" value="${c.healingRingAboveSoul}" min="0" step="1">
+          <label for="mb2-ring-pause">Spara ringar vid låg SP</label><input id="mb2-ring-pause" type="checkbox" data-ring="pauseManaRingsAtLowSoul" ${c.pauseManaRingsAtLowSoul?"checked":""}>
+          ${c.pauseManaRingsAtLowSoul?`<label for="mb2-ring-low-soul">Låg SP, högst</label><input id="mb2-ring-low-soul" type="number" data-ring="lowSoulPoints" value="${c.lowSoulPoints}" min="0" step="1">`:""}
+        `:`<label>Ring name</label><input data-ring="ringName" value="${this._e(c.ringName)}">`}
+        ${!manaRings||c.pauseManaRingsAtLowSoul?`
+          <label for="mb2-ring-equip">Sätt på vid mana ≤ %</label><input id="mb2-ring-equip" type="number" data-ring="equipManaPercent" value="${c.equipManaPercent}" min="0" max="99">
+          <label for="mb2-ring-remove">Ta av vid mana ≥ %</label><input id="mb2-ring-remove" type="number" data-ring="unequipManaPercent" value="${c.unequipManaPercent}" min="1" max="100">
+        `:""}
         <label>Replace other ring</label><input type="checkbox" data-ring="replaceOther" ${c.replaceOther?"checked":""}>
         <label>Action cooldown ms</label><input type="number" data-ring="actionCooldownMs" value="${c.actionCooldownMs}" min="800" step="100">
-      </div>`,`Transformed worn rings are matched to their dormant BP form. Every packet must be confirmed by the ring slot before another can be sent. Repeated unconfirmed/rate-spam faults disable Ring Manager automatically.`)}
+      </div>`,manaRings?"Använder Ring of Healing över SP-gränsen och Life Ring när Ring of Healing tar slut eller SP sjunker. Med Sparläge på gäller managränserna vid låg SP.":"Ringbyten bekräftas i ringplatsen innan en ny åtgärd skickas.")}
       <div class="tool-box on"><div class="tool-head"><span>Live ring state</span></div><div class="tool-body"><div class="kv">
-        <div class="k">Equipped</div><div class="v">${s.equipped?this._e(s.equipped.name):"—"}</div>
-        <div class="k">Mana</div><div class="v">${s.manaPct==null?"—":Math.round(s.manaPct)+"%"}</div>
-        <div class="k">Reason</div><div class="v">${this._e(s.state.lastReason||"—")}</div>
-        <div class="k">Transformed match</div><div class="v">${s.state.transformedMatch?"yes":"no"}</div>
-        <div class="k">Pending</div><div class="v mono">${this._e(JSON.stringify(s.state.pending||{}))}</div>
-        <div class="k">Safety fault</div><div class="v">${this._e(s.state.faultReason||"—")}</div>
-        <div class="k">Resolved ring</div><div class="v mono">${this._e(JSON.stringify(s.state.resolvedRing||{}))}</div>
-        <div class="k">Last action</div><div class="v mono">${this._e(JSON.stringify(s.state.lastAction||{}))}</div>
+        <div class="k">Påsatt ring</div><div class="v" data-ring-live="equipped"></div>
+        <div class="k">Mana</div><div class="v" data-ring-live="mana"></div>
+        <div class="k">Soul Points</div><div class="v" data-ring-live="soul"></div>
+        <div class="k">Vald ring</div><div class="v" data-ring-live="desired"></div>
+        <div class="k">Status</div><div class="v" data-ring-live="reason"></div>
+        <div class="k">Väntar på bekräftelse</div><div class="v" data-ring-live="pending"></div>
+        <div class="k">Safety fault</div><div class="v" data-ring-live="fault"></div>
+        <div class="k">Senaste åtgärd</div><div class="v mono" data-ring-live="action"></div>
       </div></div></div></div>`;
     body.querySelector('[data-ring="mode"]').value=c.mode;
     body.querySelector('[data-toggle="ring"]').addEventListener("change",e=>{this.bot.ringManager.setConfig({enabled:e.target.checked});});
     body.querySelectorAll("[data-ring]").forEach(x=>x.addEventListener("change",()=>{
       const k=x.dataset.ring,v=x.type==="checkbox"?x.checked:(x.type==="number"?Number(x.value):x.value);this.bot.ringManager.setConfig({[k]:v});
     }));
+    this.refreshRingState(body);
   }
+
+  refreshRingState(scope=this.ui.shadow) {
+    if(!scope?.querySelector('[data-ring-live="equipped"]'))return;
+    const {equipped,manaPct,soul,state}=this.bot.ringManager.snapshot();
+    const reasons={
+      "using-ring-of-healing":"Använder Ring of Healing",
+      "using-life-ring":"Använder Life Ring",
+      "mana-rings-paused-low-soul":"Sparar ringar vid låg SP och hög mana",
+      "checking-ring-stock":"Kontrollerar ringlager",
+      "no-mana-ring-available":"Ingen lämplig manaring i inventory",
+      "soul-unavailable":"Soul Points saknas ännu",
+      "other-ring-equipped":"En annan ring sitter på",
+    };
+    const values={
+      equipped:equipped?.name||"—",mana:manaPct==null?"—":Math.round(manaPct)+"%",soul:soul??"—",
+      desired:state.resolvedRing?.name||"—",reason:reasons[state.lastReason]||state.lastReason||"—",
+      pending:state.pending?state.pending.type+" · CID "+state.pending.cid:"—",
+      fault:state.faultReason||"—",action:state.lastAction?JSON.stringify(state.lastAction):"—",
+    };
+    for(const field of scope.querySelectorAll("[data-ring-live]")){
+      const text=String(values[field.dataset.ringLive]);
+      if(field.textContent!==text)field.textContent=text;
+    }
+  }
+
   _mining(body){
     const c=this.bot.mining.config,s=this.bot.mining.snapshot();
     body.innerHTML=`<div class="tool-grid">${this._box("Auto Mining","mining",c.enabled,`

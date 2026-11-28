@@ -22,6 +22,12 @@ I **Cave → Avsnitt**, välj första och sista waypoint i husdelen och klicka p
 
 För att rita en jaktvariant på kartan kan du använda **Route → Copy JSON** i [Minibia Tools](https://github.com/jakoblindell/minibia-tools/). Klistra in exporten i **Cave → Avsnitt** och använd **Infoga från JSON**. **Sist** placerar den efter husdelen. Vanlig Route-export innehåller waypointlistan. Rotation-exporter kan även innehålla villkor som kräver stöd i boten.
 
+## Manaringar för runor och ammunition
+
+I **Tools → Equipment → Ring Manager**, välj **Manaringar med fallback**. Ring of Healing prioriteras när lagret räcker och SP är över den valda gränsen. Life Ring tar över när Ring of Healing tar slut eller SP sjunker till gränsen.
+
+Aktivera **Spara ringar vid låg SP** om du också vill ta av manaringen när SP är låg och manan når den övre gränsen. Ring Manager börjar använda ringar igen vid den lägre managränsen eller när SP återhämtar sig.
+
 ## Publicering
 
 1. Uppdatera `massebot.js` på `main` för samma Snippets-länk och höj userscript-versionen i `scripts/build-release.mjs`.
