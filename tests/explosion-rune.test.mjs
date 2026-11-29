@@ -7,11 +7,12 @@ const source = readFileSync(new URL('../massebot.js', import.meta.url), 'utf8');
 function slice(begin, end) {
   return source.slice(source.indexOf(begin), source.indexOf(end));
 }
-const { Mage, World } = vm.runInNewContext([
+const { Mage, World, CombatKnowledge } = vm.runInNewContext([
   slice('class MB2WorldService', '// ===== src/06a-world-frame.js'),
   slice('class MB2ClassCombatBase', '// ===== src/13ec-combat-knowledge.js'),
+  slice('class MB2CombatKnowledge', '// ===== src/13dc-damage-feed.js'),
   slice('class MB2MageOffensePlanner', '// ===== src/13g-knight-combat.js'),
-  '({Mage: MB2MageCombat, World: MB2WorldService})',
+  '({Mage: MB2MageCombat, World: MB2WorldService, CombatKnowledge: MB2CombatKnowledge})',
 ].join('\n'), {
   CONST: {TYPES: {MONSTER: 1}},
   MB2Native: {raw: value => value},
@@ -125,6 +126,33 @@ test('either rune can take over when the preferred rune is out of stock', () => 
   const group = fixture([target, monster(2, 6, 0)], {sd: {enabled: true}, stock: {42: 0}}).mage.planner.evaluate(target);
   assert.equal(group.explosion.reason, 'stock-unavailable-or-pending');
   assert.equal(group.winner.id, 'sd');
+});
+
+test('SD skips the new death-immune monsters while keeping resistant and unknown targets eligible', () => {
+  const target = monster(1, 4, 0);
+  const {mage} = fixture([target], {sd: {enabled: true}});
+  const knowledge = new CombatKnowledge(mage.bot);
+  mage.bot.combatKnowledge = knowledge;
+
+  assert.equal(knowledge.snapshot().monsterCount, 321);
+  const immuneMonsters = [
+    'Bound Soul', 'Burnt Offering', 'Carrion Scarab', 'Condemned Soul', 'Cursed Scarab', 'Desheret',
+    'Embalmed Dragon', 'Embalmed Hand', 'Forge Giant', 'Forsaken Soul', 'Osrahet', '★ Alpha Storm Dragon',
+  ];
+  for (const name of immuneMonsters) {
+    target.name = name;
+    const decision = mage.planner.evaluate(target);
+    assert.equal(decision.sd.reason, 'immune', name);
+    assert.equal(decision.winner.id, 'explosion', name);
+  }
+
+  target.name = 'Sekhmanu';
+  assert.equal(knowledge.getModifier(target, 'death'), -30);
+  assert.equal(mage.planner.evaluate(target).winner.id, 'sd');
+
+  target.name = 'The Mutated Pumpkin';
+  assert.equal(knowledge.getKnowledge(target).known, true);
+  assert.equal(knowledge.getModifier(target, 'death'), null);
 });
 
 test('GFB keeps its 29-tile fire area and can still fire without a selected target', () => {

@@ -19744,14 +19744,15 @@ class MB2OffenseMonsterFilter {
 
 // ===== src/13ec-combat-knowledge.js =====
 /* MasseBot 2 - Combat Knowledge
- * Source snapshot: legacy MasseBot Minibia Wiki registry, 2026-09-10.
- * 294 monsters. Values: positive=weakness, negative=resistance, -100=immune.
- * Fire / Death / Energy only. Unknown elements are never guessed.
+ * Source: Minibia Wiki monster index (https://wiki.minibia.com/monsters/).
+ * Legacy 2026-09-10 entries plus monsters listed on 2026-11-29.
+ * Fire / Death / Energy. Positive=weakness, negative=resistance, -100=immune.
+ * An empty entry identifies a monster with no published damage modifiers.
  */
 class MB2CombatKnowledge {
   constructor(bot) {
     this.bot=bot;
-    this.version="minibia-wiki-2026-09-10-all294";
+    this.version="minibia-wiki-2026-11-29-all321";
     this.registry=MB2CombatKnowledge.REGISTRY;
     this.supportedElements=["fire","death","energy"];
   }
@@ -19887,7 +19888,7 @@ class MB2CombatKnowledge {
       monsterCount:Object.keys(this.registry).length,
       supportedElements:[...this.supportedElements],
       target:target?this.getKnowledge(target):null,
-      sourceSignature:"ecfd15b29527bdfa1bc688b3edffb57ac15a236df8e4a5aa0885685211095750"
+      sourceSignature:"4c54eb67a2ef5791fea887bdda9c520ffb0fc09947f6d1d007c800f87bc30d5e"
     };
   }
 }
@@ -19922,12 +19923,15 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "bog raider": Object.freeze({fire:-15,death:-5,energy:10}),
   "bonebeast": Object.freeze({fire:10,death:-100,energy:0}),
   "bonelord": Object.freeze({fire:10,death:0,energy:0}),
+  "bound soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "braindeath": Object.freeze({fire:15,death:-100,energy:-10}),
   "brimstone bug": Object.freeze({fire:10,death:-100,energy:10}),
   "brutus bloodbeard": Object.freeze({fire:0,death:0,energy:0}),
   "bug": Object.freeze({fire:10,death:0,energy:0}),
+  "burnt offering": Object.freeze({fire:-100,death:-100,energy:0}),
   "butterfly": Object.freeze({fire:0,death:0,energy:0}),
   "carniphila": Object.freeze({fire:20,death:0,energy:-10}),
+  "carrion scarab": Object.freeze({fire:20,death:-100,energy:-20}),
   "carrion worm": Object.freeze({fire:5,death:0,energy:-5}),
   "cat": Object.freeze({fire:0,death:0,energy:0}),
   "cave dragon": Object.freeze({fire:-100,death:0,energy:0}),
@@ -19937,13 +19941,16 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "chakoya tribewarden": Object.freeze({fire:-25,death:5,energy:15}),
   "chakoya windcaller": Object.freeze({fire:-50,death:10,energy:15}),
   "chicken": Object.freeze({fire:0,death:0,energy:0}),
+  "cinder hand": Object.freeze({fire:-100,death:0,energy:0}),
   "cobra": Object.freeze({fire:10,death:0,energy:0}),
+  "condemned soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "coral frog": Object.freeze({fire:10,death:0,energy:0}),
   "crab": Object.freeze({fire:10,death:0,energy:10}),
   "crimson frog": Object.freeze({fire:10,death:0,energy:0}),
   "crocodile": Object.freeze({fire:10,death:0,energy:5}),
   "crypt shambler": Object.freeze({fire:0,death:-100,energy:0}),
   "crystal spider": Object.freeze({fire:-100,death:0,energy:20}),
+  "cursed scarab": Object.freeze({fire:20,death:-100,energy:-20}),
   "cyclops": Object.freeze({fire:0,death:10,energy:-25}),
   "dark monk": Object.freeze({fire:0,death:-40,energy:0}),
   "dark torturer": Object.freeze({fire:-100,death:-10,energy:-30}),
@@ -19955,6 +19962,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "demodras": Object.freeze({fire:-100,death:0,energy:0}),
   "demon": Object.freeze({fire:-100,death:-20,energy:-100}),
   "demon skeleton": Object.freeze({fire:-100,death:-100,energy:0}),
+  "desheret": Object.freeze({fire:-50,death:-100,energy:-20}),
   "destroyer": Object.freeze({fire:-30,death:-20,energy:-100}),
   "dharalion": Object.freeze({fire:0,death:0,energy:0}),
   "diabolic imp": Object.freeze({fire:-100,death:-10,energy:0}),
@@ -19983,9 +19991,12 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "elf": Object.freeze({fire:0,death:10,energy:0}),
   "elf arcanist": Object.freeze({fire:-50,death:-20,energy:-20}),
   "elf scout": Object.freeze({fire:0,death:10,energy:0}),
+  "embalmed dragon": Object.freeze({fire:10,death:-100,energy:0}),
+  "embalmed hand": Object.freeze({fire:20,death:-100,energy:0}),
   "energy elemental": Object.freeze({fire:-100,death:-5,energy:-100}),
   "enlightened of the cult": Object.freeze({fire:0,death:5,energy:5}),
   "eternal guardian": Object.freeze({fire:-70,death:-20,energy:-10}),
+  "executioner": Object.freeze({fire:15,death:-10,energy:-30}),
   "eye of the seven": Object.freeze({fire:-100,death:-100,energy:-100}),
   "fernfang": Object.freeze({fire:0,death:0,energy:0}),
   "ferumbras": Object.freeze({fire:-90,death:0,energy:-90}),
@@ -19993,6 +20004,8 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "fire elemental": Object.freeze({fire:-100,death:-100,energy:0}),
   "flamethrower": Object.freeze({fire:-100,death:-100,energy:-100}),
   "flamingo": Object.freeze({fire:0,death:0,energy:0}),
+  "forge giant": Object.freeze({fire:-20,death:-100,energy:-10}),
+  "forsaken soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "frost dragon": Object.freeze({fire:-100,death:-10,energy:0}),
   "frost dragon hatchling": Object.freeze({fire:-100,death:0,energy:5}),
   "frost giant": Object.freeze({fire:0,death:0,energy:0}),
@@ -20005,7 +20018,9 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "ghazbaran": Object.freeze({fire:-100,death:-1,energy:0}),
   "ghost": Object.freeze({fire:0,death:-100,energy:0}),
   "ghoul": Object.freeze({fire:0,death:-100,energy:-30}),
+  "giant": Object.freeze({fire:0,death:10,energy:-25}),
   "giant spider": Object.freeze({fire:10,death:0,energy:-20}),
+  "gilded hand": Object.freeze({fire:0,death:20,energy:-100}),
   "gnarlhound": Object.freeze({fire:0,death:0,energy:0}),
   "goblin": Object.freeze({fire:0,death:10,energy:-20}),
   "goblin scavenger": Object.freeze({fire:0,death:10,energy:-20}),
@@ -20014,6 +20029,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "green djinn": Object.freeze({fire:-80,death:-20,energy:-50}),
   "green frog": Object.freeze({fire:0,death:0,energy:0}),
   "grorlam": Object.freeze({fire:10,death:5,energy:-20}),
+  "gydron": Object.freeze({fire:-100,death:0,energy:0}),
   "hand of cursed fate": Object.freeze({fire:-100,death:-100,energy:-100}),
   "haunted treeling": Object.freeze({fire:5,death:-10,energy:0}),
   "hellfire fighter": Object.freeze({fire:-100,death:-20,energy:-25}),
@@ -20034,6 +20050,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "kongra": Object.freeze({fire:-20,death:5,energy:-5}),
   "koshei the deathless": Object.freeze({fire:10,death:-100,energy:-80}),
   "lancer beetle": Object.freeze({fire:0,death:-50,energy:0}),
+  "lapis drake": Object.freeze({fire:-50,death:0,energy:-100}),
   "larva": Object.freeze({fire:10,death:0,energy:-10}),
   "latrivan": Object.freeze({fire:-100,death:12,energy:-35}),
   "lavahole": Object.freeze({fire:-100,death:-100,energy:-100}),
@@ -20053,6 +20070,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "lost soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "madareth": Object.freeze({fire:-100,death:10,energy:-100}),
   "magicthrower": Object.freeze({fire:-100,death:-100,energy:-100}),
+  "magma dragon": Object.freeze({fire:-100,death:-10,energy:0}),
   "mahrdis": Object.freeze({fire:-100,death:-100,energy:-20}),
   "mammoth": Object.freeze({fire:10,death:0,energy:0}),
   "marid": Object.freeze({fire:-90,death:8,energy:-60}),
@@ -20089,6 +20107,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "orc warrior": Object.freeze({fire:0,death:10,energy:-30}),
   "orchid frog": Object.freeze({fire:10,death:0,energy:0}),
   "orshabaal": Object.freeze({fire:-100,death:-50,energy:-100}),
+  "osrahet": Object.freeze({fire:-10,death:-100,energy:-20}),
   "panda": Object.freeze({fire:10,death:0,energy:0}),
   "parrot": Object.freeze({fire:0,death:0,energy:0}),
   "penguin": Object.freeze({fire:0,death:0,energy:5}),
@@ -20124,11 +20143,14 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "ron the ripper": Object.freeze({fire:0,death:0,energy:0}),
   "rotworm": Object.freeze({fire:0,death:0,energy:0}),
   "rotworm queen": Object.freeze({fire:0,death:0,energy:0}),
+  "royal hydra": Object.freeze({fire:10,death:0,energy:-100}),
+  "sacred scarab": Object.freeze({fire:-100,death:0,energy:-20}),
   "sandcrawler": Object.freeze({fire:5,death:0,energy:0}),
   "scarab": Object.freeze({fire:18,death:0,energy:-10}),
   "scorpion": Object.freeze({fire:10,death:0,energy:-20}),
   "sea serpent": Object.freeze({fire:-30,death:-10,energy:5}),
   "seagull": Object.freeze({fire:0,death:0,energy:0}),
+  "sekhmanu": Object.freeze({fire:15,death:-30,energy:-15}),
   "serpent spawn": Object.freeze({fire:10,death:0,energy:10}),
   "sheep": Object.freeze({fire:5,death:0,energy:0}),
   "shredderthrower": Object.freeze({fire:-100,death:-100,energy:-100}),
@@ -20147,14 +20169,17 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "stalker": Object.freeze({fire:0,death:-5,energy:0}),
   "stone golem": Object.freeze({fire:-20,death:-20,energy:-15}),
   "stonecracker": Object.freeze({fire:-40,death:0,energy:-15}),
+  "storm dragon": Object.freeze({fire:-10,death:-100,energy:-100}),
   "swamp troll": Object.freeze({fire:5,death:0,energy:0}),
   "tarantula": Object.freeze({fire:15,death:0,energy:-10}),
+  "temple colossus": Object.freeze({fire:-20,death:-20,energy:-100}),
   "terramite": Object.freeze({fire:10,death:0,energy:5}),
   "terror bird": Object.freeze({fire:10,death:5,energy:-20}),
   "thalas": Object.freeze({fire:10,death:-100,energy:-20}),
   "the evil eye": Object.freeze({fire:0,death:0,energy:0}),
   "the halloween hare": Object.freeze({fire:-100,death:-100,energy:-100}),
   "the horned fox": Object.freeze({fire:0,death:1,energy:0}),
+  "the mutated pumpkin": Object.freeze({}),
   "the old widow": Object.freeze({fire:-20,death:0,energy:-10}),
   "thornback tortoise": Object.freeze({fire:10,death:0,energy:0}),
   "tiger": Object.freeze({fire:0,death:10,energy:0}),
@@ -20170,7 +20195,9 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "vampire": Object.freeze({fire:10,death:-100,energy:0}),
   "vampire bride": Object.freeze({fire:10,death:-100,energy:-10}),
   "vashresamun": Object.freeze({fire:-20,death:-100,energy:-20}),
+  "venomous dragon": Object.freeze({fire:50,death:0,energy:0}),
   "vicious squire": Object.freeze({fire:0,death:0,energy:0}),
+  "volcanic dragon": Object.freeze({fire:-100,death:0,energy:0}),
   "wailing widow": Object.freeze({fire:5,death:-100,energy:0}),
   "war wolf": Object.freeze({fire:0,death:10,energy:0}),
   "warlock": Object.freeze({fire:-100,death:0,energy:-100}),
@@ -20182,6 +20209,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "wisp": Object.freeze({fire:0,death:-100,energy:-40}),
   "witch": Object.freeze({fire:0,death:5,energy:-100}),
   "wolf": Object.freeze({fire:0,death:5,energy:0}),
+  "worker golem": Object.freeze({fire:0,death:-10,energy:5}),
   "wyrm": Object.freeze({fire:-20,death:5,energy:-100}),
   "wyvern": Object.freeze({fire:0,death:0,energy:-20}),
   "yeti": Object.freeze({fire:0,death:0,energy:0}),
@@ -28868,7 +28896,7 @@ class MB2CombatUI {
           <label>Auto-turn</label><input type="checkbox" data-setting="strike.autoTurn" ${c.strike.autoTurn!==false?"checked":""}>
           ${this._monsterFilterFields("strike",c.strike)}
         </div>`,
-        "Auto Element chooses the strongest allowed Strike from the 294-monster registry. Strike uses one hard mechanic constraint: adjacent + cardinal. Auto-position submits that constraint to the shared Combat Movement planner; there is no second Strike-range setting or separate movement engine.")}
+        "Auto Element chooses the strongest allowed Strike using the monster registry. Strike uses one hard mechanic constraint: adjacent + cardinal. Auto-position submits that constraint to the shared Combat Movement planner; there is no second Strike-range setting or separate movement engine.")}
       ${this._box("Great Fireball","gfb",c.gfb.enabled,`
         <div class="feature-form">
           <label>Rune name</label><input data-setting="gfb.itemName" value="${this._e(c.gfb.itemName)}">
@@ -28914,7 +28942,7 @@ class MB2CombatUI {
         const target=this.bot.combat.currentTarget();
         const k=this.bot.combatKnowledge?this.bot.combatKnowledge.getKnowledge(target):null;
         const fmt=v=>v==null?"?":(Number(v)<=-100?"IMMUNE":`${Number(v)>0?"+":""}${v}%`);
-        return `<div class="feature-box on"><div class="feature-head"><span>Combat Knowledge</span><span class="good">294 mobs</span></div><div class="feature-body"><div class="kv">
+        return `<div class="feature-box on"><div class="feature-head"><span>Combat Knowledge</span><span class="good">${Object.keys(this.bot.combatKnowledge?.registry||{}).length} mobs</span></div><div class="feature-body"><div class="kv">
           <div class="k">Version</div><div class="v mono">${this._e(this.bot.combatKnowledge?.version||"—")}</div>
           <div class="k">Target</div><div class="v">${this._e(k?.displayName||"—")}</div>
           <div class="k">Fire</div><div class="v">${this._e(k?.known?fmt(k.modifiers.fire):"unknown")}</div>
@@ -28925,7 +28953,7 @@ class MB2CombatUI {
       ${(()=>{
         const snap=this.bot.mageCombat.snapshot();
         return `<div class="feature-box on"><div class="feature-head"><span>Mage decision</span><span class="good">evaluate → one action</span></div><div class="feature-body"><div class="kv">
-          <div class="k">Priority policy</div><div class="v mono">AoE spells → GFB → Explosion → SD → Strike → HMM</div>
+          <div class="k">Priority policy</div><div class="v mono">AoE spells → GFB → Explosion (2+ hits) → SD → Explosion (1 hit) → Strike → HMM</div>
           <div class="k">Winner</div><div class="v mono">${this._e(JSON.stringify(snap.state.lastDecision?.winner||{}))}</div>
           <div class="k">SD diagnostic</div><div class="v mono">${this._e(JSON.stringify(snap.state.lastDecision?.sd||{}))}</div>
           <div class="k">GFB diagnostic</div><div class="v mono">${this._e(JSON.stringify(snap.state.lastDecision?.gfb||{}))}</div>
