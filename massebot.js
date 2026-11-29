@@ -20541,8 +20541,9 @@ class MB2MageOffensePlanner {
     diag.best={pos:best.pos,count:best.count,hitIds,damageScore:best.damageScore,diagnostics:best.diagnostics};
     if(best.count<minCount){diag.reason=`needs-${minCount}-targets`;return;}
     diag.reason="ready";
+    const attackPriority=key==="explosion"&&best.count===1?250:priority;
     out.push({
-      id:key,type:"rune-position",priority,element,
+      id:key,type:"rune-position",priority:attackPriority,element,
       hitCount:best.count,hitIds,damageScore:best.damageScore,itemName:cfg.itemName,cid,position:best.pos
     });
   }
@@ -20586,7 +20587,7 @@ class MB2MageOffensePlanner {
 
     // Explicit hunt policy. The user decides which tools are enabled for the
     // hunt; once enabled and eligible, priority is deterministic:
-    // AoE spells > GFB > Explosion > SD > Strike > HMM.
+    // AoE spells > GFB > Explosion (2+ hits) > SD > Explosion (1 hit) > Strike > HMM.
     // GFB is intentionally independent of the current target: if its own
     // monster filter + minimum count qualify, it may fire even when the selected
     // target is outside the blast or target selection is briefly null.
@@ -28851,7 +28852,7 @@ class MB2CombatUI {
         <div class="feature-form"><label>Rune name</label><input data-setting="hmm.itemName" value="${this._e(c.hmm.itemName)}">${this._monsterFilterFields("hmm",c.hmm)}</div>`,
         "Lowest-priority mage offense fallback. HMM is used only when no enabled/eligible higher-priority action is ready.")}
       ${this._box("Sudden Death","sd",c.sd.enabled,`
-        <div class="feature-form"><label>Rune name</label><input data-setting="sd.itemName" value="${this._e(c.sd.itemName)}">${this._monsterFilterFields("sd",c.sd)}</div><div class="hint" data-sd-status>${this._e(this.bot.mageCombat.sdStatusText())}</div>`,"AoE spells, GFB and Explosion have priority over SD. The status shows whether SD is ready, blocked or sent.")}
+        <div class="feature-form"><label>Rune name</label><input data-setting="sd.itemName" value="${this._e(c.sd.itemName)}">${this._monsterFilterFields("sd",c.sd)}</div><div class="hint" data-sd-status>${this._e(this.bot.mageCombat.sdStatusText())}</div>`,"With both runes enabled, Explosion takes priority at two or more hits and Sudden Death takes priority at one. Either rune can act as a fallback when the preferred rune is unavailable.")}
       ${this._box("Explosion Rune","explosion",c.explosion.enabled,`
         <div class="feature-form"><label>Rune name</label><input data-setting="explosion.itemName" value="${this._e(c.explosion.itemName)}">${this._monsterFilterFields("explosion",c.explosion)}</div>`,"Physical damage in a five-tile cross. Chooses the reachable impact tile that hits the most eligible monsters.")}
       ${this._box("Strike spell","strike",c.strike.enabled,`
