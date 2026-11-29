@@ -17730,7 +17730,7 @@ class MB2AoeGatherPlanner {
     // GFB can hit beyond the camera edge. Use the same currently known pack
     // for live casting and gathering; each attack still enforces its own area.
     const mage=this.bot.mageCombat;
-    if(mage?.config.gfb.enabled)return mage._gfbMonsters(frame);
+    if(mage?.config.gfb.enabled)return mage._areaRuneMonsters(frame);
     return [...frame.creatures.values()].filter(c=>c.type===CONST.TYPES.MONSTER&&c.alive&&c.visibleScreen&&
       c.pos&&c.pos.z===frame.me.position.z&&this.bot.frame.stand(frame,c.pos)?.loaded)
       .map(c=>({...c,getPosition(){return this.pos;}}));
@@ -20491,7 +20491,7 @@ class MB2MageOffensePlanner {
   constructor(mage){
     this.mage=mage;
     this.bot=mage.bot;
-    this._lastGfb={reason:"not-evaluated"};this._lastRunes={};
+    this._lastRunes={};
   }
 
   _runeReady(){
@@ -20522,23 +20522,28 @@ class MB2MageOffensePlanner {
       itemName:cfg.itemName,cid,targetId:target.id,hitIds:[Number(target.id)],element});
   }
 
-  _pushGfb(out,target){
-    const m=this.mage,cfg=m.config.gfb,minCount=Math.max(1,Number(cfg.minCount)||3);
+  _pushAreaRune(out,key,target,priority,element,defaultMin){
+    const m=this.mage,cfg=m.config[key],minCount=Math.max(1,Number(cfg.minCount)||defaultMin);
     const diag={enabled:cfg.enabled===true,minCount,reason:"disabled",best:null,at:Date.now()};
-    if(!cfg.enabled){this._lastGfb=diag;return;}
-    if(!this._runeReady()){diag.reason="cooldown";this._lastGfb=diag;return;}
+    this._lastRunes[key]=diag;
+    if(!cfg.enabled)return;
+    if(key==="explosion"){
+      if(!target){diag.reason="no-target";return;}
+      if(!m._eligible(cfg,target)){diag.reason="target-filtered";return;}
+    }
+    if(!this._runeReady()){diag.reason="cooldown";return;}
     const cid=m._resolveItemCid(cfg.itemName);
-    if(!cid){diag.reason="item-unresolved";this._lastGfb=diag;return;}
-    if(!m._runeStockAvailable(cid)){diag.reason="stock-unavailable-or-pending";this._lastGfb=diag;return;}
-    const best=m._bestGfb(cfg,target);
-    diag.best=best?{pos:best.pos,count:best.count,hitIds:best.hits.map(x=>Number(x.id)),damageScore:best.damageScore,diagnostics:best.diagnostics}:null;
-    if(!best){diag.reason="no-legal-impact-center";this._lastGfb=diag;return;}
-    if(best.count<minCount){diag.reason=`needs-${minCount}-targets`;this._lastGfb=diag;return;}
-    const damageScore=this._damageScore(best.hits,"fire");
-    diag.reason="ready";diag.best.damageScore=damageScore;this._lastGfb=diag;
+    if(!cid){diag.reason="item-unresolved";return;}
+    if(!m._runeStockAvailable(cid)){diag.reason="stock-unavailable-or-pending";return;}
+    const best=key==="gfb"?m._bestGfb(cfg,target):m._bestExplosion(cfg,target);
+    if(!best){diag.reason="no-legal-impact-center";return;}
+    const hitIds=best.hits.map(x=>Number(x.id));
+    diag.best={pos:best.pos,count:best.count,hitIds,damageScore:best.damageScore,diagnostics:best.diagnostics};
+    if(best.count<minCount){diag.reason=`needs-${minCount}-targets`;return;}
+    diag.reason="ready";
     out.push({
-      id:"gfb",type:"rune-position",priority:500,
-      hitCount:best.count,hitIds:best.hits.map(x=>Number(x.id)),damageScore,itemName:cfg.itemName,cid,position:best.pos,element:"fire"
+      id:key,type:"rune-position",priority,element,
+      hitCount:best.count,hitIds,damageScore:best.damageScore,itemName:cfg.itemName,cid,position:best.pos
     });
   }
 
@@ -20590,11 +20595,11 @@ class MB2MageOffensePlanner {
     this._pushDirectional(candidates,target,"energyBeam","Energy Beam","beam");
     this._pushDirectional(candidates,target,"energyWave","Energy Wave","wave");
     this._pushDirectional(candidates,target,"fireWave","Fire Wave","wave");
-    this._pushGfb(candidates,target);
+    this._pushAreaRune(candidates,"gfb",target,500,"fire",3);
+    this._pushAreaRune(candidates,"explosion",target,400,"physical",1);
 
     let strike={enabled:false,eligible:false,reason:target?"disabled":"no-target",geometryReady:false,motionReady:false,castReady:false,distance:null,spell:null};
     if(target){
-      this._pushRuneTarget(candidates,"explosion",m.config.explosion,target,400,null);
       this._pushRuneTarget(candidates,"sd",m.config.sd,target,300,"death");
       strike=m._evaluateStrike(target);
       if(strike.castReady){
@@ -20617,7 +20622,8 @@ class MB2MageOffensePlanner {
       at:Date.now(),
       targetId:target&&target.id||null,
       strike,
-      gfb:this._lastGfb,
+      gfb:this._lastRunes.gfb,
+      explosion:this._lastRunes.explosion,
       sd:{...this._lastRunes.sd,...(this._lastRunes.sd.reason==="ready"&&candidates[0]?.id!=="sd"?{reason:"higher-priority",blockedBy:candidates[0]?.spell||candidates[0]?.id}:{} )},
       winner:candidates[0]||null,
       candidates:candidates.map(x=>({
@@ -20798,7 +20804,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
     };
   }
 
-  _gfbMonsters(frame=null) {
+  _areaRuneMonsters(frame=null) {
     const me=frame?.me?.position||this.bot.world.playerPosition();
     if(!me)return [];
     // The active registry is the client authority. Do not retain disappeared
@@ -20826,8 +20832,22 @@ class MB2MageCombat extends MB2ClassCombatBase {
   }
 
   _bestGfb(cfg, currentTarget=null, origin=null, candidates=null, frame=null) {
-    const known=this._gfbMonsters(frame),knownIds=new Set(known.map(c=>Number(c.id)));
-    const mobs=this._featureMonsters(cfg,"fire",candidates?candidates.filter(c=>knownIds.has(Number(c.id))):known);
+    const offsets=this._gfbOffsets();
+    return this._bestAreaRune(cfg,currentTarget,origin,candidates,frame,{
+      offsets,offsetKeys:this.__gfbOffsetKeys,element:"fire",shape:"gfb-29"
+    });
+  }
+
+  _bestExplosion(cfg, currentTarget=null) {
+    const offsets=[{x:0,y:0},{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+    return this._bestAreaRune(cfg,currentTarget,null,null,null,{
+      offsets,offsetKeys:new Set(offsets.map(({x,y})=>`${x},${y}`)),element:"physical",shape:"explosion-cross-5"
+    });
+  }
+
+  _bestAreaRune(cfg,currentTarget,origin,candidates,frame,{offsets,offsetKeys,element,shape}) {
+    const known=this._areaRuneMonsters(frame),knownIds=new Set(known.map(c=>Number(c.id)));
+    const mobs=this._featureMonsters(cfg,element,candidates?candidates.filter(c=>knownIds.has(Number(c.id))):known);
     const me=origin||this.bot.world.playerPosition();
     // The frame's render border is smaller than the outer GFB tips. Missing
     // frame tiles may still be loaded in the client; query them on demand and
@@ -20838,7 +20858,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
       if(!tiles.has(key))tiles.set(key,(frame&&this.bot.frame.stand(frame,p))||this.bot.world.standInfo(p));
       return tiles.get(key);
     };
-    // The impact tile is part of the 29-tile mask. A zero-length line must not
+    // The impact tile is part of the mask. A zero-length line must not
     // exclude the creature standing at the blast center (or casting at self).
     const shoot=(a,b)=>{
       if(this._dist(a,b)===0)return true;
@@ -20847,8 +20867,6 @@ class MB2MageCombat extends MB2ClassCombatBase {
       return true;
     };
     if(!me||!mobs.length)return null;
-    const offsets=this._gfbOffsets();
-    const offsetKeys=this.__gfbOffsetKeys||new Set(offsets.map(x=>`${x.x},${x.y}`));
     const centers=new Map();
     for(const c of mobs){
       const p=this._pos(c);if(!p||Number(p.z)!==Number(me.z))continue;
@@ -20874,7 +20892,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
         if(!shoot(center,p))continue;
         hits.push(c);
       }
-      const damageScore=this.bot.combatKnowledge?Number(this.bot.combatKnowledge.scoreTargets(hits,"fire").damageScore)||0:hits.length;
+      const damageScore=this.bot.combatKnowledge?Number(this.bot.combatKnowledge.scoreTargets(hits,element).damageScore)||0:hits.length;
       const includesCurrentTarget=!!(currentTarget&&hits.some(x=>Number(x.id)===Number(currentTarget.id)));
       const distance=this._dist(me,center);
       const row={pos:center,count:hits.length,hits,damageScore,includesCurrentTarget,distance};
@@ -20886,7 +20904,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
     }
     if(!best)return null;
     const offscreenHits=best.hits.filter(c=>{const p=this._pos(c);return Math.abs(p.x-me.x)>7||Math.abs(p.y-me.y)>5;});
-    best.diagnostics={candidateCount:centers.size,legalCandidateCount:legalCount,rejected,shape:"gfb-29",
+    best.diagnostics={candidateCount:centers.size,legalCandidateCount:legalCount,rejected,shape,
       knownMonsters:mobs.length,offscreenHitCount:offscreenHits.length,offscreenHitIds:offscreenHits.map(c=>Number(c.id))};
     return best;
   }
@@ -21146,6 +21164,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
       }:null,
       candidates:decision.candidates,
       gfb:decision.gfb,
+      explosion:decision.explosion,
       sd:decision.sd,
       strike:{
         reason:decision.strike.reason,
@@ -28834,7 +28853,7 @@ class MB2CombatUI {
       ${this._box("Sudden Death","sd",c.sd.enabled,`
         <div class="feature-form"><label>Rune name</label><input data-setting="sd.itemName" value="${this._e(c.sd.itemName)}">${this._monsterFilterFields("sd",c.sd)}</div><div class="hint" data-sd-status>${this._e(this.bot.mageCombat.sdStatusText())}</div>`,"AoE spells, GFB and Explosion have priority over SD. The status shows whether SD is ready, blocked or sent.")}
       ${this._box("Explosion Rune","explosion",c.explosion.enabled,`
-        <div class="feature-form"><label>Rune name</label><input data-setting="explosion.itemName" value="${this._e(c.explosion.itemName)}">${this._monsterFilterFields("explosion",c.explosion)}</div>`)}
+        <div class="feature-form"><label>Rune name</label><input data-setting="explosion.itemName" value="${this._e(c.explosion.itemName)}">${this._monsterFilterFields("explosion",c.explosion)}</div>`,"Physical damage in a five-tile cross. Chooses the reachable impact tile that hits the most eligible monsters.")}
       ${this._box("Strike spell","strike",c.strike.enabled,`
         <div class="feature-form"><label>Manual/Fallback spell</label><select data-setting="strike.spell">
           <option>Flame Strike</option><option>Force Strike</option><option>Energy Strike</option>
@@ -29882,7 +29901,7 @@ class MB2DamageUI {
 
 // ===== src/15-bootstrap.js =====
 /* MasseBot 2 - bootstrap and public API */
-const MB2_VERSION = "Test 78";
+const MB2_VERSION = "Test 79";
 
 function MB2CreateInstance(options = {}) {
   const diagnostics = new MB2Diagnostics(750);
