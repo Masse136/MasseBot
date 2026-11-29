@@ -17730,7 +17730,7 @@ class MB2AoeGatherPlanner {
     // GFB can hit beyond the camera edge. Use the same currently known pack
     // for live casting and gathering; each attack still enforces its own area.
     const mage=this.bot.mageCombat;
-    if(mage?.config.gfb.enabled)return mage._gfbMonsters(frame);
+    if(mage?.config.gfb.enabled)return mage._areaRuneMonsters(frame);
     return [...frame.creatures.values()].filter(c=>c.type===CONST.TYPES.MONSTER&&c.alive&&c.visibleScreen&&
       c.pos&&c.pos.z===frame.me.position.z&&this.bot.frame.stand(frame,c.pos)?.loaded)
       .map(c=>({...c,getPosition(){return this.pos;}}));
@@ -19744,14 +19744,15 @@ class MB2OffenseMonsterFilter {
 
 // ===== src/13ec-combat-knowledge.js =====
 /* MasseBot 2 - Combat Knowledge
- * Source snapshot: legacy MasseBot Minibia Wiki registry, 2026-09-10.
- * 294 monsters. Values: positive=weakness, negative=resistance, -100=immune.
- * Fire / Death / Energy only. Unknown elements are never guessed.
+ * Source: Minibia Wiki monster index (https://wiki.minibia.com/monsters/).
+ * Legacy 2026-09-10 entries plus monsters listed on 2026-11-29.
+ * Fire / Death / Energy. Positive=weakness, negative=resistance, -100=immune.
+ * An empty entry identifies a monster with no published damage modifiers.
  */
 class MB2CombatKnowledge {
   constructor(bot) {
     this.bot=bot;
-    this.version="minibia-wiki-2026-09-10-all294";
+    this.version="minibia-wiki-2026-11-29-all321";
     this.registry=MB2CombatKnowledge.REGISTRY;
     this.supportedElements=["fire","death","energy"];
   }
@@ -19887,7 +19888,7 @@ class MB2CombatKnowledge {
       monsterCount:Object.keys(this.registry).length,
       supportedElements:[...this.supportedElements],
       target:target?this.getKnowledge(target):null,
-      sourceSignature:"ecfd15b29527bdfa1bc688b3edffb57ac15a236df8e4a5aa0885685211095750"
+      sourceSignature:"4c54eb67a2ef5791fea887bdda9c520ffb0fc09947f6d1d007c800f87bc30d5e"
     };
   }
 }
@@ -19922,12 +19923,15 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "bog raider": Object.freeze({fire:-15,death:-5,energy:10}),
   "bonebeast": Object.freeze({fire:10,death:-100,energy:0}),
   "bonelord": Object.freeze({fire:10,death:0,energy:0}),
+  "bound soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "braindeath": Object.freeze({fire:15,death:-100,energy:-10}),
   "brimstone bug": Object.freeze({fire:10,death:-100,energy:10}),
   "brutus bloodbeard": Object.freeze({fire:0,death:0,energy:0}),
   "bug": Object.freeze({fire:10,death:0,energy:0}),
+  "burnt offering": Object.freeze({fire:-100,death:-100,energy:0}),
   "butterfly": Object.freeze({fire:0,death:0,energy:0}),
   "carniphila": Object.freeze({fire:20,death:0,energy:-10}),
+  "carrion scarab": Object.freeze({fire:20,death:-100,energy:-20}),
   "carrion worm": Object.freeze({fire:5,death:0,energy:-5}),
   "cat": Object.freeze({fire:0,death:0,energy:0}),
   "cave dragon": Object.freeze({fire:-100,death:0,energy:0}),
@@ -19937,13 +19941,16 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "chakoya tribewarden": Object.freeze({fire:-25,death:5,energy:15}),
   "chakoya windcaller": Object.freeze({fire:-50,death:10,energy:15}),
   "chicken": Object.freeze({fire:0,death:0,energy:0}),
+  "cinder hand": Object.freeze({fire:-100,death:0,energy:0}),
   "cobra": Object.freeze({fire:10,death:0,energy:0}),
+  "condemned soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "coral frog": Object.freeze({fire:10,death:0,energy:0}),
   "crab": Object.freeze({fire:10,death:0,energy:10}),
   "crimson frog": Object.freeze({fire:10,death:0,energy:0}),
   "crocodile": Object.freeze({fire:10,death:0,energy:5}),
   "crypt shambler": Object.freeze({fire:0,death:-100,energy:0}),
   "crystal spider": Object.freeze({fire:-100,death:0,energy:20}),
+  "cursed scarab": Object.freeze({fire:20,death:-100,energy:-20}),
   "cyclops": Object.freeze({fire:0,death:10,energy:-25}),
   "dark monk": Object.freeze({fire:0,death:-40,energy:0}),
   "dark torturer": Object.freeze({fire:-100,death:-10,energy:-30}),
@@ -19955,6 +19962,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "demodras": Object.freeze({fire:-100,death:0,energy:0}),
   "demon": Object.freeze({fire:-100,death:-20,energy:-100}),
   "demon skeleton": Object.freeze({fire:-100,death:-100,energy:0}),
+  "desheret": Object.freeze({fire:-50,death:-100,energy:-20}),
   "destroyer": Object.freeze({fire:-30,death:-20,energy:-100}),
   "dharalion": Object.freeze({fire:0,death:0,energy:0}),
   "diabolic imp": Object.freeze({fire:-100,death:-10,energy:0}),
@@ -19983,9 +19991,12 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "elf": Object.freeze({fire:0,death:10,energy:0}),
   "elf arcanist": Object.freeze({fire:-50,death:-20,energy:-20}),
   "elf scout": Object.freeze({fire:0,death:10,energy:0}),
+  "embalmed dragon": Object.freeze({fire:10,death:-100,energy:0}),
+  "embalmed hand": Object.freeze({fire:20,death:-100,energy:0}),
   "energy elemental": Object.freeze({fire:-100,death:-5,energy:-100}),
   "enlightened of the cult": Object.freeze({fire:0,death:5,energy:5}),
   "eternal guardian": Object.freeze({fire:-70,death:-20,energy:-10}),
+  "executioner": Object.freeze({fire:15,death:-10,energy:-30}),
   "eye of the seven": Object.freeze({fire:-100,death:-100,energy:-100}),
   "fernfang": Object.freeze({fire:0,death:0,energy:0}),
   "ferumbras": Object.freeze({fire:-90,death:0,energy:-90}),
@@ -19993,6 +20004,8 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "fire elemental": Object.freeze({fire:-100,death:-100,energy:0}),
   "flamethrower": Object.freeze({fire:-100,death:-100,energy:-100}),
   "flamingo": Object.freeze({fire:0,death:0,energy:0}),
+  "forge giant": Object.freeze({fire:-20,death:-100,energy:-10}),
+  "forsaken soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "frost dragon": Object.freeze({fire:-100,death:-10,energy:0}),
   "frost dragon hatchling": Object.freeze({fire:-100,death:0,energy:5}),
   "frost giant": Object.freeze({fire:0,death:0,energy:0}),
@@ -20005,7 +20018,9 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "ghazbaran": Object.freeze({fire:-100,death:-1,energy:0}),
   "ghost": Object.freeze({fire:0,death:-100,energy:0}),
   "ghoul": Object.freeze({fire:0,death:-100,energy:-30}),
+  "giant": Object.freeze({fire:0,death:10,energy:-25}),
   "giant spider": Object.freeze({fire:10,death:0,energy:-20}),
+  "gilded hand": Object.freeze({fire:0,death:20,energy:-100}),
   "gnarlhound": Object.freeze({fire:0,death:0,energy:0}),
   "goblin": Object.freeze({fire:0,death:10,energy:-20}),
   "goblin scavenger": Object.freeze({fire:0,death:10,energy:-20}),
@@ -20014,6 +20029,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "green djinn": Object.freeze({fire:-80,death:-20,energy:-50}),
   "green frog": Object.freeze({fire:0,death:0,energy:0}),
   "grorlam": Object.freeze({fire:10,death:5,energy:-20}),
+  "gydron": Object.freeze({fire:-100,death:0,energy:0}),
   "hand of cursed fate": Object.freeze({fire:-100,death:-100,energy:-100}),
   "haunted treeling": Object.freeze({fire:5,death:-10,energy:0}),
   "hellfire fighter": Object.freeze({fire:-100,death:-20,energy:-25}),
@@ -20034,6 +20050,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "kongra": Object.freeze({fire:-20,death:5,energy:-5}),
   "koshei the deathless": Object.freeze({fire:10,death:-100,energy:-80}),
   "lancer beetle": Object.freeze({fire:0,death:-50,energy:0}),
+  "lapis drake": Object.freeze({fire:-50,death:0,energy:-100}),
   "larva": Object.freeze({fire:10,death:0,energy:-10}),
   "latrivan": Object.freeze({fire:-100,death:12,energy:-35}),
   "lavahole": Object.freeze({fire:-100,death:-100,energy:-100}),
@@ -20053,6 +20070,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "lost soul": Object.freeze({fire:-100,death:-100,energy:-10}),
   "madareth": Object.freeze({fire:-100,death:10,energy:-100}),
   "magicthrower": Object.freeze({fire:-100,death:-100,energy:-100}),
+  "magma dragon": Object.freeze({fire:-100,death:-10,energy:0}),
   "mahrdis": Object.freeze({fire:-100,death:-100,energy:-20}),
   "mammoth": Object.freeze({fire:10,death:0,energy:0}),
   "marid": Object.freeze({fire:-90,death:8,energy:-60}),
@@ -20089,6 +20107,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "orc warrior": Object.freeze({fire:0,death:10,energy:-30}),
   "orchid frog": Object.freeze({fire:10,death:0,energy:0}),
   "orshabaal": Object.freeze({fire:-100,death:-50,energy:-100}),
+  "osrahet": Object.freeze({fire:-10,death:-100,energy:-20}),
   "panda": Object.freeze({fire:10,death:0,energy:0}),
   "parrot": Object.freeze({fire:0,death:0,energy:0}),
   "penguin": Object.freeze({fire:0,death:0,energy:5}),
@@ -20124,11 +20143,14 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "ron the ripper": Object.freeze({fire:0,death:0,energy:0}),
   "rotworm": Object.freeze({fire:0,death:0,energy:0}),
   "rotworm queen": Object.freeze({fire:0,death:0,energy:0}),
+  "royal hydra": Object.freeze({fire:10,death:0,energy:-100}),
+  "sacred scarab": Object.freeze({fire:-100,death:0,energy:-20}),
   "sandcrawler": Object.freeze({fire:5,death:0,energy:0}),
   "scarab": Object.freeze({fire:18,death:0,energy:-10}),
   "scorpion": Object.freeze({fire:10,death:0,energy:-20}),
   "sea serpent": Object.freeze({fire:-30,death:-10,energy:5}),
   "seagull": Object.freeze({fire:0,death:0,energy:0}),
+  "sekhmanu": Object.freeze({fire:15,death:-30,energy:-15}),
   "serpent spawn": Object.freeze({fire:10,death:0,energy:10}),
   "sheep": Object.freeze({fire:5,death:0,energy:0}),
   "shredderthrower": Object.freeze({fire:-100,death:-100,energy:-100}),
@@ -20147,14 +20169,17 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "stalker": Object.freeze({fire:0,death:-5,energy:0}),
   "stone golem": Object.freeze({fire:-20,death:-20,energy:-15}),
   "stonecracker": Object.freeze({fire:-40,death:0,energy:-15}),
+  "storm dragon": Object.freeze({fire:-10,death:-100,energy:-100}),
   "swamp troll": Object.freeze({fire:5,death:0,energy:0}),
   "tarantula": Object.freeze({fire:15,death:0,energy:-10}),
+  "temple colossus": Object.freeze({fire:-20,death:-20,energy:-100}),
   "terramite": Object.freeze({fire:10,death:0,energy:5}),
   "terror bird": Object.freeze({fire:10,death:5,energy:-20}),
   "thalas": Object.freeze({fire:10,death:-100,energy:-20}),
   "the evil eye": Object.freeze({fire:0,death:0,energy:0}),
   "the halloween hare": Object.freeze({fire:-100,death:-100,energy:-100}),
   "the horned fox": Object.freeze({fire:0,death:1,energy:0}),
+  "the mutated pumpkin": Object.freeze({}),
   "the old widow": Object.freeze({fire:-20,death:0,energy:-10}),
   "thornback tortoise": Object.freeze({fire:10,death:0,energy:0}),
   "tiger": Object.freeze({fire:0,death:10,energy:0}),
@@ -20170,7 +20195,9 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "vampire": Object.freeze({fire:10,death:-100,energy:0}),
   "vampire bride": Object.freeze({fire:10,death:-100,energy:-10}),
   "vashresamun": Object.freeze({fire:-20,death:-100,energy:-20}),
+  "venomous dragon": Object.freeze({fire:50,death:0,energy:0}),
   "vicious squire": Object.freeze({fire:0,death:0,energy:0}),
+  "volcanic dragon": Object.freeze({fire:-100,death:0,energy:0}),
   "wailing widow": Object.freeze({fire:5,death:-100,energy:0}),
   "war wolf": Object.freeze({fire:0,death:10,energy:0}),
   "warlock": Object.freeze({fire:-100,death:0,energy:-100}),
@@ -20182,6 +20209,7 @@ MB2CombatKnowledge.REGISTRY=Object.freeze({
   "wisp": Object.freeze({fire:0,death:-100,energy:-40}),
   "witch": Object.freeze({fire:0,death:5,energy:-100}),
   "wolf": Object.freeze({fire:0,death:5,energy:0}),
+  "worker golem": Object.freeze({fire:0,death:-10,energy:5}),
   "wyrm": Object.freeze({fire:-20,death:5,energy:-100}),
   "wyvern": Object.freeze({fire:0,death:0,energy:-20}),
   "yeti": Object.freeze({fire:0,death:0,energy:0}),
@@ -20491,7 +20519,7 @@ class MB2MageOffensePlanner {
   constructor(mage){
     this.mage=mage;
     this.bot=mage.bot;
-    this._lastGfb={reason:"not-evaluated"};this._lastRunes={};
+    this._lastRunes={};
   }
 
   _runeReady(){
@@ -20522,23 +20550,29 @@ class MB2MageOffensePlanner {
       itemName:cfg.itemName,cid,targetId:target.id,hitIds:[Number(target.id)],element});
   }
 
-  _pushGfb(out,target){
-    const m=this.mage,cfg=m.config.gfb,minCount=Math.max(1,Number(cfg.minCount)||3);
+  _pushAreaRune(out,key,target,priority,element,defaultMin){
+    const m=this.mage,cfg=m.config[key],minCount=Math.max(1,Number(cfg.minCount)||defaultMin);
     const diag={enabled:cfg.enabled===true,minCount,reason:"disabled",best:null,at:Date.now()};
-    if(!cfg.enabled){this._lastGfb=diag;return;}
-    if(!this._runeReady()){diag.reason="cooldown";this._lastGfb=diag;return;}
+    this._lastRunes[key]=diag;
+    if(!cfg.enabled)return;
+    if(key==="explosion"){
+      if(!target){diag.reason="no-target";return;}
+      if(!m._eligible(cfg,target)){diag.reason="target-filtered";return;}
+    }
+    if(!this._runeReady()){diag.reason="cooldown";return;}
     const cid=m._resolveItemCid(cfg.itemName);
-    if(!cid){diag.reason="item-unresolved";this._lastGfb=diag;return;}
-    if(!m._runeStockAvailable(cid)){diag.reason="stock-unavailable-or-pending";this._lastGfb=diag;return;}
-    const best=m._bestGfb(cfg,target);
-    diag.best=best?{pos:best.pos,count:best.count,hitIds:best.hits.map(x=>Number(x.id)),damageScore:best.damageScore,diagnostics:best.diagnostics}:null;
-    if(!best){diag.reason="no-legal-impact-center";this._lastGfb=diag;return;}
-    if(best.count<minCount){diag.reason=`needs-${minCount}-targets`;this._lastGfb=diag;return;}
-    const damageScore=this._damageScore(best.hits,"fire");
-    diag.reason="ready";diag.best.damageScore=damageScore;this._lastGfb=diag;
+    if(!cid){diag.reason="item-unresolved";return;}
+    if(!m._runeStockAvailable(cid)){diag.reason="stock-unavailable-or-pending";return;}
+    const best=key==="gfb"?m._bestGfb(cfg,target):m._bestExplosion(cfg,target);
+    if(!best){diag.reason="no-legal-impact-center";return;}
+    const hitIds=best.hits.map(x=>Number(x.id));
+    diag.best={pos:best.pos,count:best.count,hitIds,damageScore:best.damageScore,diagnostics:best.diagnostics};
+    if(best.count<minCount){diag.reason=`needs-${minCount}-targets`;return;}
+    diag.reason="ready";
+    const attackPriority=key==="explosion"&&best.count===1?250:priority;
     out.push({
-      id:"gfb",type:"rune-position",priority:500,
-      hitCount:best.count,hitIds:best.hits.map(x=>Number(x.id)),damageScore,itemName:cfg.itemName,cid,position:best.pos,element:"fire"
+      id:key,type:"rune-position",priority:attackPriority,element,
+      hitCount:best.count,hitIds,damageScore:best.damageScore,itemName:cfg.itemName,cid,position:best.pos
     });
   }
 
@@ -20581,7 +20615,7 @@ class MB2MageOffensePlanner {
 
     // Explicit hunt policy. The user decides which tools are enabled for the
     // hunt; once enabled and eligible, priority is deterministic:
-    // AoE spells > GFB > Explosion > SD > Strike > HMM.
+    // AoE spells > GFB > Explosion (2+ hits) > SD > Explosion (1 hit) > Strike > HMM.
     // GFB is intentionally independent of the current target: if its own
     // monster filter + minimum count qualify, it may fire even when the selected
     // target is outside the blast or target selection is briefly null.
@@ -20590,11 +20624,11 @@ class MB2MageOffensePlanner {
     this._pushDirectional(candidates,target,"energyBeam","Energy Beam","beam");
     this._pushDirectional(candidates,target,"energyWave","Energy Wave","wave");
     this._pushDirectional(candidates,target,"fireWave","Fire Wave","wave");
-    this._pushGfb(candidates,target);
+    this._pushAreaRune(candidates,"gfb",target,500,"fire",3);
+    this._pushAreaRune(candidates,"explosion",target,400,"physical",1);
 
     let strike={enabled:false,eligible:false,reason:target?"disabled":"no-target",geometryReady:false,motionReady:false,castReady:false,distance:null,spell:null};
     if(target){
-      this._pushRuneTarget(candidates,"explosion",m.config.explosion,target,400,null);
       this._pushRuneTarget(candidates,"sd",m.config.sd,target,300,"death");
       strike=m._evaluateStrike(target);
       if(strike.castReady){
@@ -20617,7 +20651,8 @@ class MB2MageOffensePlanner {
       at:Date.now(),
       targetId:target&&target.id||null,
       strike,
-      gfb:this._lastGfb,
+      gfb:this._lastRunes.gfb,
+      explosion:this._lastRunes.explosion,
       sd:{...this._lastRunes.sd,...(this._lastRunes.sd.reason==="ready"&&candidates[0]?.id!=="sd"?{reason:"higher-priority",blockedBy:candidates[0]?.spell||candidates[0]?.id}:{} )},
       winner:candidates[0]||null,
       candidates:candidates.map(x=>({
@@ -20798,7 +20833,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
     };
   }
 
-  _gfbMonsters(frame=null) {
+  _areaRuneMonsters(frame=null) {
     const me=frame?.me?.position||this.bot.world.playerPosition();
     if(!me)return [];
     // The active registry is the client authority. Do not retain disappeared
@@ -20826,8 +20861,22 @@ class MB2MageCombat extends MB2ClassCombatBase {
   }
 
   _bestGfb(cfg, currentTarget=null, origin=null, candidates=null, frame=null) {
-    const known=this._gfbMonsters(frame),knownIds=new Set(known.map(c=>Number(c.id)));
-    const mobs=this._featureMonsters(cfg,"fire",candidates?candidates.filter(c=>knownIds.has(Number(c.id))):known);
+    const offsets=this._gfbOffsets();
+    return this._bestAreaRune(cfg,currentTarget,origin,candidates,frame,{
+      offsets,offsetKeys:this.__gfbOffsetKeys,element:"fire",shape:"gfb-29"
+    });
+  }
+
+  _bestExplosion(cfg, currentTarget=null) {
+    const offsets=[{x:0,y:0},{x:0,y:-1},{x:1,y:0},{x:0,y:1},{x:-1,y:0}];
+    return this._bestAreaRune(cfg,currentTarget,null,null,null,{
+      offsets,offsetKeys:new Set(offsets.map(({x,y})=>`${x},${y}`)),element:"physical",shape:"explosion-cross-5"
+    });
+  }
+
+  _bestAreaRune(cfg,currentTarget,origin,candidates,frame,{offsets,offsetKeys,element,shape}) {
+    const known=this._areaRuneMonsters(frame),knownIds=new Set(known.map(c=>Number(c.id)));
+    const mobs=this._featureMonsters(cfg,element,candidates?candidates.filter(c=>knownIds.has(Number(c.id))):known);
     const me=origin||this.bot.world.playerPosition();
     // The frame's render border is smaller than the outer GFB tips. Missing
     // frame tiles may still be loaded in the client; query them on demand and
@@ -20838,7 +20887,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
       if(!tiles.has(key))tiles.set(key,(frame&&this.bot.frame.stand(frame,p))||this.bot.world.standInfo(p));
       return tiles.get(key);
     };
-    // The impact tile is part of the 29-tile mask. A zero-length line must not
+    // The impact tile is part of the mask. A zero-length line must not
     // exclude the creature standing at the blast center (or casting at self).
     const shoot=(a,b)=>{
       if(this._dist(a,b)===0)return true;
@@ -20847,8 +20896,6 @@ class MB2MageCombat extends MB2ClassCombatBase {
       return true;
     };
     if(!me||!mobs.length)return null;
-    const offsets=this._gfbOffsets();
-    const offsetKeys=this.__gfbOffsetKeys||new Set(offsets.map(x=>`${x.x},${x.y}`));
     const centers=new Map();
     for(const c of mobs){
       const p=this._pos(c);if(!p||Number(p.z)!==Number(me.z))continue;
@@ -20874,7 +20921,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
         if(!shoot(center,p))continue;
         hits.push(c);
       }
-      const damageScore=this.bot.combatKnowledge?Number(this.bot.combatKnowledge.scoreTargets(hits,"fire").damageScore)||0:hits.length;
+      const damageScore=this.bot.combatKnowledge?Number(this.bot.combatKnowledge.scoreTargets(hits,element).damageScore)||0:hits.length;
       const includesCurrentTarget=!!(currentTarget&&hits.some(x=>Number(x.id)===Number(currentTarget.id)));
       const distance=this._dist(me,center);
       const row={pos:center,count:hits.length,hits,damageScore,includesCurrentTarget,distance};
@@ -20886,7 +20933,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
     }
     if(!best)return null;
     const offscreenHits=best.hits.filter(c=>{const p=this._pos(c);return Math.abs(p.x-me.x)>7||Math.abs(p.y-me.y)>5;});
-    best.diagnostics={candidateCount:centers.size,legalCandidateCount:legalCount,rejected,shape:"gfb-29",
+    best.diagnostics={candidateCount:centers.size,legalCandidateCount:legalCount,rejected,shape,
       knownMonsters:mobs.length,offscreenHitCount:offscreenHits.length,offscreenHitIds:offscreenHits.map(c=>Number(c.id))};
     return best;
   }
@@ -21146,6 +21193,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
       }:null,
       candidates:decision.candidates,
       gfb:decision.gfb,
+      explosion:decision.explosion,
       sd:decision.sd,
       strike:{
         reason:decision.strike.reason,
@@ -28832,9 +28880,9 @@ class MB2CombatUI {
         <div class="feature-form"><label>Rune name</label><input data-setting="hmm.itemName" value="${this._e(c.hmm.itemName)}">${this._monsterFilterFields("hmm",c.hmm)}</div>`,
         "Lowest-priority mage offense fallback. HMM is used only when no enabled/eligible higher-priority action is ready.")}
       ${this._box("Sudden Death","sd",c.sd.enabled,`
-        <div class="feature-form"><label>Rune name</label><input data-setting="sd.itemName" value="${this._e(c.sd.itemName)}">${this._monsterFilterFields("sd",c.sd)}</div><div class="hint" data-sd-status>${this._e(this.bot.mageCombat.sdStatusText())}</div>`,"AoE spells, GFB and Explosion have priority over SD. The status shows whether SD is ready, blocked or sent.")}
+        <div class="feature-form"><label>Rune name</label><input data-setting="sd.itemName" value="${this._e(c.sd.itemName)}">${this._monsterFilterFields("sd",c.sd)}</div><div class="hint" data-sd-status>${this._e(this.bot.mageCombat.sdStatusText())}</div>`,"With both runes enabled, Explosion takes priority at two or more hits and Sudden Death takes priority at one. Either rune can act as a fallback when the preferred rune is unavailable.")}
       ${this._box("Explosion Rune","explosion",c.explosion.enabled,`
-        <div class="feature-form"><label>Rune name</label><input data-setting="explosion.itemName" value="${this._e(c.explosion.itemName)}">${this._monsterFilterFields("explosion",c.explosion)}</div>`)}
+        <div class="feature-form"><label>Rune name</label><input data-setting="explosion.itemName" value="${this._e(c.explosion.itemName)}">${this._monsterFilterFields("explosion",c.explosion)}</div>`,"Physical damage in a five-tile cross. Chooses the reachable impact tile that hits the most eligible monsters.")}
       ${this._box("Strike spell","strike",c.strike.enabled,`
         <div class="feature-form"><label>Manual/Fallback spell</label><select data-setting="strike.spell">
           <option>Flame Strike</option><option>Force Strike</option><option>Energy Strike</option>
@@ -28848,7 +28896,7 @@ class MB2CombatUI {
           <label>Auto-turn</label><input type="checkbox" data-setting="strike.autoTurn" ${c.strike.autoTurn!==false?"checked":""}>
           ${this._monsterFilterFields("strike",c.strike)}
         </div>`,
-        "Auto Element chooses the strongest allowed Strike from the 294-monster registry. Strike uses one hard mechanic constraint: adjacent + cardinal. Auto-position submits that constraint to the shared Combat Movement planner; there is no second Strike-range setting or separate movement engine.")}
+        "Auto Element chooses the strongest allowed Strike using the monster registry. Strike uses one hard mechanic constraint: adjacent + cardinal. Auto-position submits that constraint to the shared Combat Movement planner; there is no second Strike-range setting or separate movement engine.")}
       ${this._box("Great Fireball","gfb",c.gfb.enabled,`
         <div class="feature-form">
           <label>Rune name</label><input data-setting="gfb.itemName" value="${this._e(c.gfb.itemName)}">
@@ -28894,7 +28942,7 @@ class MB2CombatUI {
         const target=this.bot.combat.currentTarget();
         const k=this.bot.combatKnowledge?this.bot.combatKnowledge.getKnowledge(target):null;
         const fmt=v=>v==null?"?":(Number(v)<=-100?"IMMUNE":`${Number(v)>0?"+":""}${v}%`);
-        return `<div class="feature-box on"><div class="feature-head"><span>Combat Knowledge</span><span class="good">294 mobs</span></div><div class="feature-body"><div class="kv">
+        return `<div class="feature-box on"><div class="feature-head"><span>Combat Knowledge</span><span class="good">${Object.keys(this.bot.combatKnowledge?.registry||{}).length} mobs</span></div><div class="feature-body"><div class="kv">
           <div class="k">Version</div><div class="v mono">${this._e(this.bot.combatKnowledge?.version||"—")}</div>
           <div class="k">Target</div><div class="v">${this._e(k?.displayName||"—")}</div>
           <div class="k">Fire</div><div class="v">${this._e(k?.known?fmt(k.modifiers.fire):"unknown")}</div>
@@ -28905,7 +28953,7 @@ class MB2CombatUI {
       ${(()=>{
         const snap=this.bot.mageCombat.snapshot();
         return `<div class="feature-box on"><div class="feature-head"><span>Mage decision</span><span class="good">evaluate → one action</span></div><div class="feature-body"><div class="kv">
-          <div class="k">Priority policy</div><div class="v mono">AoE spells → GFB → Explosion → SD → Strike → HMM</div>
+          <div class="k">Priority policy</div><div class="v mono">AoE spells → GFB → Explosion (2+ hits) → SD → Explosion (1 hit) → Strike → HMM</div>
           <div class="k">Winner</div><div class="v mono">${this._e(JSON.stringify(snap.state.lastDecision?.winner||{}))}</div>
           <div class="k">SD diagnostic</div><div class="v mono">${this._e(JSON.stringify(snap.state.lastDecision?.sd||{}))}</div>
           <div class="k">GFB diagnostic</div><div class="v mono">${this._e(JSON.stringify(snap.state.lastDecision?.gfb||{}))}</div>
@@ -29882,7 +29930,7 @@ class MB2DamageUI {
 
 // ===== src/15-bootstrap.js =====
 /* MasseBot 2 - bootstrap and public API */
-const MB2_VERSION = "Test 78";
+const MB2_VERSION = "Test 79";
 
 function MB2CreateInstance(options = {}) {
   const diagnostics = new MB2Diagnostics(750);
