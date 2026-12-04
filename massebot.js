@@ -17822,8 +17822,7 @@ class MB2AoeGatherPlanner {
       else if(tool.kind==="gfb")hits=m._bestGfb(tool.cfg,target,origin,mobs,ctx.frame)?.hits||[];
       else {
         const op=m._directionalOpportunity(target,tool.cfg,tool.name,tool.kind,origin,visible,ctx.frame);
-        // Turning disabled means the preview must respect the actual facing too.
-        if(op&&(tool.cfg.autoTurn!==false||m._facingDirection()===m._constDirection(op.direction)))hits=op.hits;
+        if(op&&(op.aimMode!=="manual"||m._facingDirection()===m._constDirection(op.direction)))hits=op.hits;
         element=op?.element||null;
       }
       if(tool.kind==="gfb")element="fire";
@@ -18582,7 +18581,7 @@ class MB2CombatMovement {
       const visible=mobs.filter(c=>Math.abs(c.pos.x-pos.x)<=7&&Math.abs(c.pos.y-pos.y)<=5);
       const op=mage._directionalOpportunity(target,cfg,spell,"wave",pos,visible,frame);
       if(!op||!op.hits.some(c=>Number(c.id)===Number(target.id)))continue;
-      if(cfg.autoTurn===false&&mage._facingDirection()!==mage._constDirection(op.direction))continue;
+      if(op.aimMode==="manual"&&mage._facingDirection()!==mage._constDirection(op.direction))continue;
       if(!best||op.count>best.count)best={spell,count:op.count,hitIds:op.hits.map(c=>Number(c.id)),direction:op.direction.name};
     }
     return best;
@@ -20984,22 +20983,32 @@ class MB2MageCombat extends MB2ClassCombatBase {
     return north.map(o=>this._rotateMageOffset(o,dir));
   }
 
+  _directionalAimMode(cfg) {
+    if(["bot","client","manual"].includes(cfg.aimMode))return cfg.aimMode;
+    return cfg.autoTurn===false?"manual":"bot";
+  }
+
   _directionalOpportunity(target,cfg,spellName,kind,origin=null,candidates=null,frame=null) {
     const me=origin||this.bot.world.playerPosition(),tp=this._pos(target);
     if(!me||!tp||Number(me.z)!==Number(tp.z))return null;
     const element=this.bot.combatKnowledge?this.bot.combatKnowledge.elementForSpell(spellName):null;
     const mobs=this._featureMonsters(cfg,element,candidates);
     const targetKey=`${Number(tp.x)-Number(me.x)},${Number(tp.y)-Number(me.y)}`;
+    const aimMode=this._directionalAimMode(cfg);
+    const cardinals=[{name:"N",dx:0,dy:-1},{name:"E",dx:1,dy:0},{name:"S",dx:0,dy:1},{name:"W",dx:-1,dy:0}];
     // Waves can hit the selected target on a side tile. Only consider
     // directions whose actual footprint contains that target; a secondary
     // pack must never turn the wave away from the selected target.
-    const directions=kind==="wave"
-      ? [{name:"N",dx:0,dy:-1},{name:"E",dx:1,dy:0},{name:"S",dx:0,dy:1},{name:"W",dx:-1,dy:0}]
-      : [this._directionToCardinal(me,tp)].filter(Boolean);
+    let directions=kind==="wave"?cardinals:[this._directionToCardinal(me,tp)].filter(Boolean);
+    if(aimMode==="client"){
+      const facing=this._facingDirection();
+      if(facing==null)return null;
+      directions=cardinals.filter(dir=>this._constDirection(dir)===facing);
+    }
     let best=null;
     for(const direction of directions){
       const area=new Set(this._directionalOffsets(spellName,direction).map(o=>`${o.x},${o.y}`));
-      if(kind==="wave"&&!area.has(targetKey))continue;
+      if((kind==="wave"||aimMode==="client")&&!area.has(targetKey))continue;
       const hits=[];
       for(const c of mobs){
         const p=this._pos(c);if(!p||Number(p.z)!==Number(me.z))continue;
@@ -21008,7 +21017,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
         if(!(frame?this.bot.frame.isShootable(frame,me,p):this.bot.world.isShootable(me,p)))continue;
         hits.push(c);
       }
-      const row={direction,count:hits.length,hits,element,shape:spellName};
+      const row={direction,count:hits.length,hits,element,shape:spellName,aimMode};
       if(!best||row.count>best.count||row.count===best.count&&
         this._facingDirection()===this._constDirection(direction))best=row;
     }
@@ -21139,8 +21148,8 @@ class MB2MageCombat extends MB2ClassCombatBase {
       this.state.lastGeometry={kind:candidate.kind,reason:"cast-time-geometry-changed",at:Date.now()};
       return false;
     }
-    const face=this._ensureFacingDirection(op.direction,candidate.cfg.autoTurn!==false);
-    if(!face.dir||!face.ok){
+    const face=op.aimMode==="client"?null:this._ensureFacingDirection(op.direction,op.aimMode==="bot");
+    if(face&&!face.ok){
       this.state.lastGeometry={
         kind:candidate.kind,reason:face.reason||"target-not-cardinal",
         direction:face.dir&&face.dir.name||null,count:op.count,element:op.element,at:Date.now()
@@ -21150,7 +21159,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
     const ok=this._castAttackSpell(candidate.spell,"mage-"+candidate.kind,56);
     this.state.lastGeometry={
       kind:candidate.kind,reason:ok?"cast":"cast-blocked",
-      direction:face.dir.name,count:op.count,element:op.element,at:Date.now()
+      direction:op.direction.name,aimMode:op.aimMode,count:op.count,element:op.element,at:Date.now()
     };
     return ok;
   }
@@ -28860,6 +28869,15 @@ class MB2CombatUI {
       <label>Monster list</label><textarea data-monster-list="${path}.monsters" placeholder="dragon&#10;demon">${this._e(monsters.join("\n"))}</textarea>`;
   }
 
+  _directionalAimField(path,cfg){
+    const mode=this.bot.mageCombat._directionalAimMode(cfg);
+    return `<label>Aim</label><select data-setting="${path}.aimMode" aria-label="Aim">
+      <option value="bot" ${mode==="bot"?"selected":""}>Bot auto-turn</option>
+      <option value="client" ${mode==="client"?"selected":""}>Client facing</option>
+      <option value="manual" ${mode==="manual"?"selected":""}>Manual facing</option>
+    </select>`;
+  }
+
   _bindFeatureTab(body, controller, eventName){
     body.querySelectorAll("[data-feature-toggle]").forEach(x=>x.addEventListener("change",()=>{
       controller.set(x.dataset.featureToggle+".enabled",!!x.checked,eventName);
@@ -28935,20 +28953,20 @@ class MB2CombatUI {
       ${this._box("Energy Wave · 4 tiles · 1–3–3–3","energyWave",c.energyWave.enabled,`
         <div class="feature-form">
           <label>Min monsters</label><input type="number" data-setting="energyWave.minCount" value="${c.energyWave.minCount}" min="1" max="20">
-          <label>Auto-turn</label><input type="checkbox" data-setting="energyWave.autoTurn" ${c.energyWave.autoTurn?"checked":""}>
+          ${this._directionalAimField("energyWave",c.energyWave)}
           ${this._monsterFilterFields("energyWave",c.energyWave)}
         </div>`,
-        "Uses all four rows (1–3–3–3), including side tiles. The attacked target need not be on the centerline; auto-turn aims a wave that contains it.")}
+        "Client facing uses the direction Minibia shows and checks whether the wave can hit the attacked target.")}
       ${this._box("Energy Beam","energyBeam",c.energyBeam.enabled,`
         <div class="feature-form">
           <label>Min monsters</label><input type="number" data-setting="energyBeam.minCount" value="${c.energyBeam.minCount}" min="1" max="20">
-          <label>Auto-turn</label><input type="checkbox" data-setting="energyBeam.autoTurn" ${c.energyBeam.autoTurn?"checked":""}>
+          ${this._directionalAimField("energyBeam",c.energyBeam)}
           ${this._monsterFilterFields("energyBeam",c.energyBeam)}
         </div>`)}
       ${this._box("Great Energy Beam","greatEnergyBeam",c.greatEnergyBeam.enabled,`
         <div class="feature-form">
           <label>Min monsters</label><input type="number" data-setting="greatEnergyBeam.minCount" value="${c.greatEnergyBeam.minCount}" min="1" max="20">
-          <label>Auto-turn</label><input type="checkbox" data-setting="greatEnergyBeam.autoTurn" ${c.greatEnergyBeam.autoTurn?"checked":""}>
+          ${this._directionalAimField("greatEnergyBeam",c.greatEnergyBeam)}
           ${this._monsterFilterFields("greatEnergyBeam",c.greatEnergyBeam)}
         </div>`)}
       ${(()=>{
@@ -29943,7 +29961,7 @@ class MB2DamageUI {
 
 // ===== src/15-bootstrap.js =====
 /* MasseBot 2 - bootstrap and public API */
-const MB2_VERSION = "Test 79.0.1";
+const MB2_VERSION = "Test 79.0.2";
 
 function MB2CreateInstance(options = {}) {
   const diagnostics = new MB2Diagnostics(750);
