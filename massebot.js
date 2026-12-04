@@ -20995,16 +20995,12 @@ class MB2MageCombat extends MB2ClassCombatBase {
     const mobs=this._featureMonsters(cfg,element,candidates);
     const targetKey=`${Number(tp.x)-Number(me.x)},${Number(tp.y)-Number(me.y)}`;
     const aimMode=this._directionalAimMode(cfg);
-    const cardinals=[{name:"N",dx:0,dy:-1},{name:"E",dx:1,dy:0},{name:"S",dx:0,dy:1},{name:"W",dx:-1,dy:0}];
     // Waves can hit the selected target on a side tile. Only consider
     // directions whose actual footprint contains that target; a secondary
     // pack must never turn the wave away from the selected target.
-    let directions=kind==="wave"?cardinals:[this._directionToCardinal(me,tp)].filter(Boolean);
-    if(aimMode==="client"){
-      const facing=this._facingDirection();
-      if(facing==null)return null;
-      directions=cardinals.filter(dir=>this._constDirection(dir)===facing);
-    }
+    const directions=kind==="wave"
+      ? [{name:"N",dx:0,dy:-1},{name:"E",dx:1,dy:0},{name:"S",dx:0,dy:1},{name:"W",dx:-1,dy:0}]
+      : [this._directionToCardinal(me,tp)].filter(Boolean);
     let best=null;
     for(const direction of directions){
       const area=new Set(this._directionalOffsets(spellName,direction).map(o=>`${o.x},${o.y}`));
@@ -21018,7 +21014,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
         hits.push(c);
       }
       const row={direction,count:hits.length,hits,element,shape:spellName,aimMode};
-      if(!best||row.count>best.count||row.count===best.count&&
+      if(!best||row.count>best.count||aimMode!=="client"&&row.count===best.count&&
         this._facingDirection()===this._constDirection(direction))best=row;
     }
     return best;
@@ -21148,6 +21144,7 @@ class MB2MageCombat extends MB2ClassCombatBase {
       this.state.lastGeometry={kind:candidate.kind,reason:"cast-time-geometry-changed",at:Date.now()};
       return false;
     }
+    // Client aim trusts the game to aim at the selected target when casting.
     const face=op.aimMode==="client"?null:this._ensureFacingDirection(op.direction,op.aimMode==="bot");
     if(face&&!face.ok){
       this.state.lastGeometry={
@@ -28873,7 +28870,7 @@ class MB2CombatUI {
     const mode=this.bot.mageCombat._directionalAimMode(cfg);
     return `<label>Aim</label><select data-setting="${path}.aimMode" aria-label="Aim">
       <option value="bot" ${mode==="bot"?"selected":""}>Bot auto-turn</option>
-      <option value="client" ${mode==="client"?"selected":""}>Client facing</option>
+      <option value="client" ${mode==="client"?"selected":""}>Client aim</option>
       <option value="manual" ${mode==="manual"?"selected":""}>Manual facing</option>
     </select>`;
   }
@@ -28956,7 +28953,7 @@ class MB2CombatUI {
           ${this._directionalAimField("energyWave",c.energyWave)}
           ${this._monsterFilterFields("energyWave",c.energyWave)}
         </div>`,
-        "Client facing uses the direction Minibia shows and checks whether the wave can hit the attacked target.")}
+        "Client aim casts when the attacked target fits the wave and Min monsters is met. Minibia handles the direction.")}
       ${this._box("Energy Beam","energyBeam",c.energyBeam.enabled,`
         <div class="feature-form">
           <label>Min monsters</label><input type="number" data-setting="energyBeam.minCount" value="${c.energyBeam.minCount}" min="1" max="20">
@@ -29961,7 +29958,7 @@ class MB2DamageUI {
 
 // ===== src/15-bootstrap.js =====
 /* MasseBot 2 - bootstrap and public API */
-const MB2_VERSION = "Test 79.0.2";
+const MB2_VERSION = "Test 79.0.3";
 
 function MB2CreateInstance(options = {}) {
   const diagnostics = new MB2Diagnostics(750);

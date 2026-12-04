@@ -8,7 +8,7 @@ if (origin.protocol !== 'https:' || origin.href !== origin.origin + '/') {
   throw new Error('Supply the HTTPS release origin without a path.');
 }
 
-const version = '79.0.2';
+const version = '79.0.3';
 const source = await readFile(new URL('../massebot.js', import.meta.url), 'utf8');
 const metadata = `// ==UserScript==
 // @name         MasseBot
